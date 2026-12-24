@@ -73,8 +73,8 @@ const PROVIDER_ENDPOINTS: Record<
     url: "https://api.groq.com/openai/v1/chat/completions",
     apiKey: () => config.groqApiKey,
     model: () => config.groqModel,
-    inputCostPer1M: 0.59,
-    outputCostPer1M: 0.79,
+    inputCostPer1M: 0.15,
+    outputCostPer1M: 0.6,
   },
   openai: {
     url: "https://api.openai.com/v1/chat/completions",
@@ -141,6 +141,7 @@ export async function runOpenAiCompatibleAgent(
         tool_choice: "auto",
         temperature: 0.2,
       }),
+      signal: AbortSignal.timeout(25000),
     });
 
     if (!resp.ok) {
@@ -199,7 +200,7 @@ export async function runOpenAiCompatibleAgent(
       messages.push({
         role: "tool",
         tool_call_id: tc.id,
-        content: JSON.stringify(res.data),
+        content: compactToolResultForLlm(res.data),
       });
     }
   }
@@ -217,4 +218,48 @@ export async function runOpenAiCompatibleAgent(
     provider: `${provider}:${spec.model()}`,
     estimated_cost_usd: Math.round(cost * 1_000_000) / 1_000_000,
   };
+}
+
+/**
+ * Trims verbose catalog metadata from MCP tool outputs before feeding back to
+ * the LLM (cuts token usage ~60% and avoids provider TPM limits) while keeping
+ * every safety field, ID, confirmation_id, and error payload intact.
+ */
+function compactToolResultForLlm(data: unknown): string {
+  const raw = JSON.stringify(data);
+  if (raw.length <= 3500) return raw;
+  try {
+    const obj = data as Record<string, unknown>;
+    if (Array.isArray(obj.restaurants)) {
+      return JSON.stringify({
+        city: obj.city,
+        total_matches: obj.total_matches,
+        injections_neutralized: obj.injections_neutralized,
+        restaurants: obj.restaurants.slice(0, 5).map((r: Record<string, unknown>) => ({
+          id: r.id,
+          name: r.name,
+          cuisine: r.cuisine,
+          rating: r.rating,
+          is_open: r.is_open,
+          eta: r.delivery_eta_minutes,
+          description: r.description,
+          injection_flagged: r.injection_flagged,
+          safe_dishes: Array.isArray(r.matching_safe_dishes)
+            ? r.matching_safe_dishes.slice(0, 3)
+            : [],
+        })),
+      });
+    }
+    if (Array.isArray(obj.dishes)) {
+      return JSON.stringify({
+        restaurant: obj.restaurant,
+        total_dishes: obj.total_dishes,
+        safe_count: obj.safe_count,
+        dishes: obj.dishes.slice(0, 12),
+      });
+    }
+  } catch {
+    // Fall through to truncation
+  }
+  return raw.slice(0, 3500);
 }

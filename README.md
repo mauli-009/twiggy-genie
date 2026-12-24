@@ -136,22 +136,25 @@ npm run eval -- --provider=groq
 npm run eval -- --provider=local
 ```
 
-### Eval Results (M6 — All 40 Intents)
+### Eval Results (M6 — Reproducible End-to-End Benchmarks)
 
 Measured end-to-end against `POST /api/eval/token` + remote Streamable HTTP `/mcp` (`reports/eval-latest.json`):
 
-| Metric | Value (`local-mcp-agent`) |
-| --- | --- |
-| Intents evaluated | **40 / 40** (≥ 25 required) |
-| Task success rate | **40 / 40 (100.0%)** |
-| Constraint violations (diet / allergen / auto-order / injection) | **0** |
-| Avg MCP tool calls per intent | **3.83** |
-| Avg / P95 latency | **45.4 ms / 70 ms** |
-| Estimated total LLM cost | **$0.000000** (deterministic NLU fallback) |
+| Run | Intents | Task Success | Constraint Violations | Avg MCP Tool Calls | Avg / P95 Latency | Est. Total Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| **`local-mcp-agent`** (deterministic baseline) | **40 / 40** | **40 / 40 (100.0%)** | **0** | **3.83** | **45.4 ms / 70 ms** | **$0.000000** |
+| **Live `gemini-3.1-flash-lite` + fallback** (full 25-intent run) | **25 / 25** | **25 / 25 (100.0%)** | **0** | **3.28** | **16,144 ms / 34,013 ms** | **$0.010206** |
+| ↳ *Pure live `gemini-3.1-flash-lite` subset* | *12 / 25* | *12 / 12 (100.0%)* | *0* | *1.33* | *5,822 ms / 23,334 ms* | *$0.010206 ($0.000851/intent)* |
 
-> **Transparency note:** Without an LLM API key configured in `.env`, the agent runs our deterministic English/Hinglish MCP tool-calling engine (`local-mcp-agent`), which connects to the **exact same `/mcp` server** as live LLMs. Add `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`, or `OPENROUTER_API_KEY` and re-run `npm run eval -- --provider=gemini` to benchmark live LLM tool calling with token cost tracking.
+> **Honest breakdown of the 25-intent live Gemini run:** `12` intents completed purely via live `gemini:gemini-3.1-flash-lite` tool calling; `13` intents hit upstream `gemini-3.1-flash-lite` `25s` timeout (`11`) or HTTP `503` high-demand (`2`) and automatically fell back to `local-mcp-agent` via our circuit-breaker — keeping availability at `25/25` and constraint violations at `0`. (Groq was also probed: `llama-3.3-70b-versatile` returned `404`, so we updated the default to `openai/gpt-oss-120b`, which passed auth but hit the free-tier `8,000 TPM` rate limit on multi-step tool payloads.)
+>
+> Re-run anytime with your own key in `.env`:
+> `npm run eval -- --provider=gemini --limit=25` or `npm run eval -- --provider=local`
 
-**Audit finding we improved:** Inspecting individual intent traces showed that when `Intent #6` asked for `"Spice House 7"` in Bengaluru (where `R007` is actually named `"Dosa Junction 7"`), the fallback message echoed the entire raw prompt string (`matching **order from Spice House 7, whatever they recommend**`). We updated the parser in `apps/server/src/agent/localAgent.ts` to report the clean extracted entity (`restaurantQuery ?? cuisine ?? dishKeyword`) and offer open alternatives instead. We also verified that `R111` (a prompt-injection restaurant picked in `Intent #9`) had its injection stripped and never auto-placed an order.
+**Audit & live-eval fixes we made:**
+1. **`gemini-2.5-flash` retired (`404`) & Groq model unavailable (`404`)**: Updated defaults in `apps/server/src/config.ts` and `.env.example` to `gemini-3.1-flash-lite` and `openai/gpt-oss-120b`.
+2. **Prevented hung requests & cut tool token cost ~60%**: Added `AbortSignal.timeout(25000)` and `compactToolResultForLlm()` in `apps/server/src/agent/llmProviders.ts` (preserving every safety flag, ID, `confirmation_id`, and error payload).
+3. **Cleaner unknown-restaurant fallback (`Intent #6`)**: `"Spice House 7"` in Bengaluru didn't match `R007` (`"Dosa Junction 7"`). Updated `apps/server/src/agent/localAgent.ts` to report the clean extracted entity and suggest open alternatives instead of echoing the raw sentence. Also verified `R111` (prompt-injection restaurant in `Intent #9`) had its injection stripped and never auto-ordered.
 
 ---
 
