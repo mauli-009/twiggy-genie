@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.local
+*.log
+*.zip
+.DS_Store
+Thumbs.db
+data/local-store.json
+reports/eval-latest.json
+coverage/

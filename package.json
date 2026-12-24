@@ -1,0 +1,26 @@
+{
+  "name": "twiggy-genie",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Twiggy Genie: AI food ordering platform over remote MCP with Redis, Kafka, Postgres, guardrails, and streaming Genie agent",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@twiggy/shared && npm run build --workspace=@twiggy/server && npm run build --workspace=@twiggy/web",
+    "dev": "npm run dev --workspace=@twiggy/server",
+    "dev:web": "npm run dev --workspace=@twiggy/web",
+    "start": "npm run start --workspace=@twiggy/server",
+    "test": "npm run build --workspace=@twiggy/shared && npm run build --workspace=@twiggy/server && tsx scripts/test-guardrails.ts",
+    "eval": "tsx scripts/eval.ts",
+    "seed": "npm run seed --workspace=@twiggy/server"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
