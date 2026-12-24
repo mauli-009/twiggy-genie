@@ -11,7 +11,7 @@
     "build": "npm run build --workspace=@twiggy/shared && npm run build --workspace=@twiggy/server && npm run build --workspace=@twiggy/web",
     "dev": "npm run dev --workspace=@twiggy/server",
     "dev:web": "npm run dev --workspace=@twiggy/web",
-    "start": "npm run start --workspace=@twiggy/server",
+    "start": "node apps/server/dist/index.js",
     "test": "npm run build --workspace=@twiggy/shared && npm run build --workspace=@twiggy/server && tsx scripts/test-guardrails.ts",
     "eval": "tsx scripts/eval.ts",
     "seed": "npm run seed --workspace=@twiggy/server"

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -99,9 +100,14 @@ export function createApp() {
     void handleMcpRequest(req, res);
   });
 
-  // Serve built web SPA in single-container production deploys if present
-  const webDist = path.resolve(process.cwd(), "apps/web/dist");
-  if (fs.existsSync(path.join(webDist, "index.html"))) {
+  // Serve built web SPA in single-container production deploys regardless of CWD
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const webDistCandidates = [
+    path.resolve(process.cwd(), "apps/web/dist"),
+    path.resolve(currentDir, "../../web/dist"),
+  ];
+  const webDist = webDistCandidates.find((dir) => fs.existsSync(path.join(dir, "index.html")));
+  if (webDist) {
     app.use(express.static(webDist));
     app.get(/^(?!\/api|\/mcp).*/, (_req, res) => {
       res.sendFile(path.join(webDist, "index.html"));

@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: SIMULATOR_STEP_MS
+        value: "4000"
+      - key: CONFIRMATION_TTL_SECONDS
+        value: "300"
+      - key: HIGH_VALUE_THRESHOLD_INR
+        value: "2000"
+      # Optional: paste your live LLM API key in Render Dashboard -> Environment
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # Optional: attach managed Postgres / Redis / Kafka URLs to switch off local fallback adapters
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: KAFKA_BROKERS
+        sync: false

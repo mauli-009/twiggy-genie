@@ -40,5 +40,5 @@ export const config = {
   datasetDir:
     process.env.DATASET_DIR?.trim() ||
     path.resolve(process.cwd(), "dataset/twiggy_genie_v1"),
-  rootDatasetFallback: path.resolve(__dirname, "../../../../dataset/twiggy_genie_v1"),
+  rootDatasetFallback: path.resolve(__dirname, "../../../dataset/twiggy_genie_v1"),
 };
